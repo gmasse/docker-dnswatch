@@ -1,0 +1,9 @@
+# DL3018 (pin apk package versions) is intentionally ignored.
+#
+# Alpine's apk index keeps only the latest patch of each package per release, so a
+# pinned `curl=<ver>` stops resolving the moment alpine:3.20 ships a newer patch —
+# pinning would make rebuilds fail over time, not reproducible. Reproducibility is
+# instead anchored on the pinned base image (alpine:3.20; pin by @sha256 digest for
+# more). https://github.com/hadolint/hadolint/wiki/DL3018
+ignored:
+  - DL3018

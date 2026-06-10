@@ -1,0 +1,71 @@
+# docker-dnswatch — restart mode with gluetun (the common use case).
+#
+# gluetun can't use a DNS hostname for the WireGuard endpoint: WIREGUARD_ENDPOINT_IP
+# must be a literal IP (https://github.com/passteque/gluetun/issues/788). When your VPN
+# peer sits behind dynamic DNS, docker-dnswatch resolves the hostname, renders the
+# current IP into gluetun's wg0.conf, restarts gluetun, waits until it is healthy,
+# then restarts every container sharing gluetun's network namespace. For the
+# no-Docker / no-restart variant, use docker-compose.file-only.yml instead.
+#
+#   1. mkdir -p config wireguard
+#   2. cp wg0.conf.template.example config/wg0.conf.template   # fill in your keys; keep Endpoint = {{IP}}:51820
+#   3. docker compose up -d
+#
+# See README.md for the env-var reference and the Docker-socket security note.
+
+services:
+  docker-dnswatch:
+    image: ghcr.io/gmasse/docker-dnswatch:latest
+    restart: unless-stopped
+    environment:
+      WATCH_HOST: vpn.example.com           # ← your VPN endpoint's dynamic-DNS hostname
+      CONTAINER: gluetun                    # set ⇒ restart mode
+      TEMPLATE: /config/wg0.conf.template   # input: a wg0.conf with Endpoint = {{IP}}:51820
+      OUTPUT: /wireguard/wg0.conf           # rendered file gluetun consumes
+      PLACEHOLDER: "{{IP}}"
+      INTERVAL: "300"
+      # DNS_SERVER: "1.1.1.1"               # optional: query a resolver directly, bypass cache
+      RESTART_DEPENDENTS: "true"
+      HEALTH_TIMEOUT: "60"
+    volumes:
+      - ./config:/config:ro                 # /config/wg0.conf.template (the input template)
+      - ./wireguard:/wireguard              # /wireguard/wg0.conf (rendered) — DIRECTORY mount
+      - dnswatch-state:/state               # docker-managed state (last_ip)
+      # ⚠ Mounting the Docker socket grants this container ROOT-EQUIVALENT access to
+      #   the host. Required to restart gluetun; the file-only example omits it.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  gluetun:
+    image: qmcgaw/gluetun
+    container_name: gluetun                  # matches CONTAINER above
+    restart: unless-stopped
+    cap_add: ["NET_ADMIN"]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      VPN_TYPE: wireguard
+      # All WireGuard settings (keys, Address, Endpoint) come from the wg0.conf that
+      # docker-dnswatch renders; gluetun reads it on each (re)start.
+    volumes:
+      # Mount the DIRECTORY, not the single file: docker-dnswatch replaces wg0.conf
+      # atomically (swaps the inode), which a single-file bind mount wouldn't see.
+      - ./wireguard:/gluetun/wireguard:ro    # gluetun reads /gluetun/wireguard/wg0.conf
+    depends_on:
+      docker-dnswatch:
+        condition: service_healthy           # ← start only once wg0.conf has been rendered
+
+  # Example dependent: any container that routes through gluetun's network namespace.
+  # docker-dnswatch discovers it automatically and restarts it after gluetun is healthy
+  # again. Swap the image/command for your real VPN-routed app.
+  routed-app:
+    image: alpine                            # ← replace with your real app behind the VPN
+    container_name: routed-app
+    restart: unless-stopped
+    network_mode: "service:gluetun"          # shares gluetun's namespace ⇒ a dependent
+    command: ["sh", "-c", "sleep infinity"]  # keep it running so it's a live dependent
+    depends_on:
+      gluetun:
+        condition: service_healthy
+
+volumes:
+  dnswatch-state:        # last_ip bookkeeping; persists across recreation (wiped by `down -v`)

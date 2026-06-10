@@ -1,0 +1,45 @@
+# docker-dnswatch — reload-only mode.
+#
+# CONTAINER is set but no TEMPLATE/OUTPUT: docker-dnswatch writes NO file. It just
+# restarts CONTAINER when the watched hostname's IPv4 changes (and, once that is
+# healthy, any container sharing its network namespace). Use this when the
+# consumer resolves WATCH_HOST itself at startup and caches the result — there is
+# nothing to rewrite, it only needs a kick when the IP moves.
+#
+# Change detection here is the persisted last-applied IP in STATE_FILE (there is
+# no rendered file to byte-compare), so STATE_FILE MUST persist — it lives on the
+# dnswatch-state named volume. For the file-writing variants, use docker-compose.yml
+# (restart) or docker-compose.file-only.yml.
+#
+#   docker compose -f docker-compose.reload-only.yml up -d
+#
+# See README.md for the env-var reference and the Docker-socket security note.
+
+services:
+  docker-dnswatch:
+    image: ghcr.io/gmasse/docker-dnswatch:latest
+    restart: unless-stopped
+    environment:
+      WATCH_HOST: dyndns.example.com       # ← your dynamic-DNS hostname
+      CONTAINER: peer-app                   # set, TEMPLATE unset ⇒ reload-only mode
+      INTERVAL: "300"
+      # DNS_SERVER: "1.1.1.1"             # optional: bypass the local resolver cache
+      RESTART_DEPENDENTS: "true"           # also restart namespace dependents (optional)
+      HEALTH_TIMEOUT: "60"
+    volumes:
+      - dnswatch-state:/state               # STATE_FILE — the change source; must persist
+      # ⚠ Mounting the Docker socket grants this container ROOT-EQUIVALENT access
+      #   to the host. Needed to restart CONTAINER (reload-only & restart modes).
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Example consumer: it resolves WATCH_HOST itself at startup and caches the IP,
+  # so a plain `docker restart` (issued by docker-dnswatch) is all it needs to pick up
+  # a new address. No shared config volume with docker-dnswatch — nothing is rendered.
+  peer-app:
+    image: alpine
+    container_name: peer-app               # matches CONTAINER above
+    restart: unless-stopped
+    command: ["sh", "-c", "getent hosts dyndns.example.com; sleep infinity"]
+
+volumes:
+  dnswatch-state:        # the change source — MUST persist (don't `docker compose down -v`)

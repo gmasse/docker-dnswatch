@@ -1,0 +1,27 @@
+# docker-dnswatch — file-only mode.
+#
+# No CONTAINER, no Docker socket. docker-dnswatch just keeps OUTPUT in sync with the
+# resolved IP; some other process consumes the file (e.g. an nginx that reloads
+# on SIGHUP separately). For the restart-the-container variant, use the default
+# docker-compose.yml instead.
+#
+#   1. cp wg0.conf.template.example config/template   and edit for your needs
+#   2. docker compose -f docker-compose.file-only.yml up -d
+
+services:
+  docker-dnswatch:
+    image: ghcr.io/gmasse/docker-dnswatch:latest
+    restart: unless-stopped
+    environment:
+      WATCH_HOST: dyndns.example.com       # ← your dynamic-DNS hostname
+      TEMPLATE: /config/template            # input template (no default — set it)
+      OUTPUT: /config/output               # rendered result
+      PLACEHOLDER: "{{IP}}"
+      INTERVAL: "300"
+      # DNS_SERVER: "1.1.1.1"             # optional: bypass the local resolver cache
+    volumes:
+      - ./config:/config                   # /config/template (input) + /config/output (rendered)
+      - dnswatch-state:/state              # docker-managed state (last_ip)
+
+volumes:
+  dnswatch-state:

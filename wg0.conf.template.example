@@ -1,0 +1,17 @@
+# Example docker-dnswatch template — ONE example (a WireGuard wg.conf), not a
+# constraint. docker-dnswatch replaces every {{IP}} with the resolved IPv4 of
+# WATCH_HOST and writes the result to OUTPUT.
+#
+# Copy this to the path TEMPLATE points at (e.g. ./config/wg0.conf.template) and
+# edit the values for your peer. Any text file with the placeholder works too.
+
+[Interface]
+PrivateKey = <your-wireguard-private-key>
+Address = 10.2.0.2/32
+DNS = 1.1.1.1
+
+[Peer]
+PublicKey = <endpoint-public-key>
+AllowedIPs = 0.0.0.0/0
+Endpoint = {{IP}}:51820
+PersistentKeepalive = 25

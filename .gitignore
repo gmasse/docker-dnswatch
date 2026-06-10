@@ -1,0 +1,15 @@
+# Runtime bind mounts from the compose examples
+/config/
+/state/
+/wireguard/
+
+# Secrets / local env
+.env
+*.env
+
+# Editor / OS artifacts
+*.swp
+*.swo
+*.swn
+*~
+.DS_Store

@@ -1,0 +1,4 @@
+# The image only needs the script (see Dockerfile COPY); keep the build context
+# minimal so docs, compose files, CI config, and .git are never sent to the daemon.
+*
+!docker-dnswatch.sh
