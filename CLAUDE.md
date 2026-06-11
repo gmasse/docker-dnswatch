@@ -24,6 +24,14 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 `test`, `build`, `ci`, `chore` (scope optional, imperative summary). See
 **CONTRIBUTING.md** for examples.
 
+## Branching
+
+Work on the `dev` branch; `main` holds released code. New work and Dependabot
+PRs target `dev`; shipping is a `dev` → `main` PR, after which a `v*` tag cut
+from `main` triggers the image publish. Don't commit directly to `main` (the one
+exception is `.github/dependabot.yml`, which Dependabot reads only from the
+default branch). CI runs on pushes to both branches and on every PR.
+
 ## Hard constraints
 
 - **POSIX `sh` only** (`/bin/sh`, busybox-compatible). No bash, no bashisms.

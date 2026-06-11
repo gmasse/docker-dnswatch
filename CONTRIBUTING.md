@@ -57,8 +57,16 @@ docs: document the HEALTH_TIMEOUT default
 ci: bump actions/checkout to v6
 ```
 
+## Branching
+
+Development happens on the `dev` branch; `main` holds released code. Open PRs
+against **`dev`** (Dependabot does too). When a batch on `dev` is ready to ship,
+it's merged into `main` via a `dev` → `main` PR, and a `v*` tag cut from `main`
+triggers the image publish. CI runs on pushes to both branches and on every PR.
+
 ## Pull requests
 
+- Target the **`dev`** branch, not `main`.
 - Keep changes focused; one logical change per PR.
 - Use Conventional Commits for the subject (see above).
 - Update `README.md` if you change behaviour, configuration, or modes.
