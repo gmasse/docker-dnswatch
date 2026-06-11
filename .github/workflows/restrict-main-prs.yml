@@ -1,0 +1,42 @@
+name: Restrict PRs to main
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+    branches: [main]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  redirect:
+    name: Close external PRs targeting main
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.pull_request.head.repo.fork &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr.number,
+              body: [
+                "Thanks for the contribution! 🙏",
+                "",
+                "External pull requests should target the **`dev`** branch, not `main`.",
+                "`main` holds released code and is updated only through internal `dev` → `main` PRs.",
+                "",
+                "This PR has been closed automatically. Please reopen it against `dev`",
+                "(change the base branch and reopen, or open a new PR). See **CONTRIBUTING.md**.",
+              ].join("\n"),
+            });
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              state: "closed",
+            });
